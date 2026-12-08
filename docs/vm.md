@@ -30,3 +30,14 @@ Multipass — основний варіант курсу для Linux: одна 
 - `lsblk -d`: диск `sda` 20G (підключений через контролер Virtio SCSI); `sr0` 54K — віртуальний CD, через який Multipass передав cloud-init (`seed=/dev/sr0`); `fd0` — віртуальна дискета.
 - `lspci | grep -i virtio`: `Virtio network device` (мережа) і `Virtio SCSI` (диск).
 - Після першого старту cloud-init встановив оновлення разом з новим ядром; після `multipass restart devops` ядро змінилося з 7.0.0-44 на 7.0.0-48.
+
+## Знімок і відкат (завдання з зірочкою)
+
+Перевірила, що знімок повертає VM у попередній стан:
+
+1. На ноутбуці: `multipass stop devops`, `multipass snapshot devops --name clean` → `Snapshot taken: devops.clean`.
+2. `multipass start devops`, у VM: `ls -la ~/.bashrc` — файл є (3771 байт); `rm ~/.bashrc` — тепер `No such file or directory`.
+3. На ноутбуці: `multipass stop devops`, `multipass restore devops.clean` (знімок поточного зламаного стану не робила — відповіла `no`), `multipass start devops`.
+4. У VM: `ls -la ~/.bashrc` — файл знову на місці, 3771 байт; коміт `5bdef8f` у гілці hw-03 теж на місці.
+
+Відкат повертає весь диск VM, а не окремі файли: після restore зник навіть запис про мій вхід по SSH, зроблений після знімка (`Last login` показав час до знімка). Знімок робиться лише на зупиненій VM. Перед ризикованими кроками ДЗ 4 зроблю знімок так само.

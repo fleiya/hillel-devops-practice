@@ -41,3 +41,27 @@ Multipass — основний варіант курсу для Linux: одна 
 4. У VM: `ls -la ~/.bashrc` — файл знову на місці, 3771 байт; коміт `5bdef8f` у гілці hw-03 теж на місці.
 
 Відкат повертає весь диск VM, а не окремі файли: після restore зник навіть запис про мій вхід по SSH, зроблений після знімка (`Last login` показав час до знімка). Знімок робиться лише на зупиненій VM. Перед ризикованими кроками ДЗ 4 зроблю знімок так само.
+
+## Друга VM на запасному гіпервізорі (завдання з зірочкою б)
+
+Створила другу VM `devops-kvm` з того самого `~/devops-cloud-init.yaml`, але через libvirt (virt-manager / virt-install):
+
+1. Завантажила cloud image Ubuntu 26.04 у `/var/lib/libvirt/images/` і збільшила його до 20 ГБ: `qemu-img resize … 20G`.
+2. Створила VM: `virt-install --name devops-kvm --vcpus 2 --memory 2048 --disk path=…img,format=qcow2,bus=virtio --import --network network=default,model=virtio --cloud-init user-data=/home/fleya/devops-cloud-init.yaml --graphics none --noautoconsole`.
+3. Адреса: `virsh domifaddr devops-kvm` → 192.168.122.17; вхід `ssh ubuntu@192.168.122.17` тим самим ключем, `cloud-init status` → done.
+
+| | devops (Multipass 1.17.2) | devops-kvm (libvirt / virt-install 4.0) |
+|---|---|---|
+| `systemd-detect-virt` | kvm | kvm |
+| Ядро, архітектура | 7.0.0-48-generic, x86_64 | 7.0.0-48-generic, x86_64 |
+| hostname | devops (з `--name`) | ubuntu, змінила вручну на devops-kvm |
+| Диск | `sda`, Virtio SCSI | `vda`, Virtio block device |
+| Мережа | `eth0`, 10.97.0.83 (мережа Multipass) | `ens2`, 192.168.122.17 (мережа libvirt `default`) |
+| Інші virtio | — | Virtio memory balloon |
+| CD з cloud-init | `sr0` 54K лишається | після першого вимкнення virt-install його вийняв |
+
+Висновки:
+
+- Під обома — той самий KVM + QEMU, тому `systemd-detect-virt` однаковий: Multipass і virt-manager — різні інструменти керування одним гіпервізором.
+- Той самий cloud-init дав той самий результат (ключ, часовий пояс, пакети), а відрізняються лише рішення інструмента: як підключати диск (virtio-scsi чи virtio-blk), яку назву дасть Linux мережевій карті, чи передавати ім'я VM як hostname.
+- Multipass робить усе однією командою; з libvirt ті самі кроки довелося робити вручну (завантажити образ, задати розмір диска, створити VM, знайти адресу). Перше «перезавантаження» VM з `virt-install --noautoconsole` вимикає її — потрібен `virsh start`.

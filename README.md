@@ -16,14 +16,16 @@
    ```bash
    git clone https://github.com/<ваш-логін>/hillel-devops-practice.git
    cd hillel-devops-practice
-   git remote add upstream https://github.com/nitrotol/hillel-devops-practice.git
+   git remote add upstream https://github.com/i-tymchenko/hillel-devops-practice.git
    ```
 
 ## Як робити кожне ДЗ
 
 ```bash
+git switch main && git pull                    # ваш main з усіма злитими ДЗ
 git fetch upstream --tags                      # нові заняття й перевірки
-git switch -c hw-NN lessons/NN-start           # гілка ДЗ від стартового стану заняття NN
+git switch -c hw-NN                            # гілка ДЗ від вашого main
+git merge --no-edit lessons/NN-start           # + стартові файли заняття NN
 # … робите завдання за конспектом …
 make check                                     # автоперевірка, номер ДЗ — з назви гілки
 git push -u origin hw-NN                       # GitHub Actions перевірить ще раз
@@ -33,8 +35,10 @@ git push -u origin hw-NN                       # GitHub Actions перевіри
 репозиторій курсу) і злиття кнопкою **Create a merge commit**. Так ваші нотатки в `docs/` і `AGENTS.md`
 накопичуються в `main`.
 
-- `lessons/NN-start` — стартові файли заняття NN. Кожне ДЗ починається з них, тож якщо попереднє не вийшло,
+- `lessons/NN-start` — стартові файли заняття NN, без розв'язків попередніх ДЗ: якщо попереднє не вийшло,
   наступне все одно можна зробити.
+- Гілку ДЗ робите від свого `main` і вливаєте в неї тег — так у ній є ваші нотатки з попередніх ДЗ.
+  Виняток — ДЗ 2: там гілка від тегу, як у конспекті заняття 2 (ваш `main` ще порожній).
 - **Здача:** Коментар у LMS до завдання — посилання на коміт + вивід `make check` повністю.
 - Перевірки бувають двох видів: **репозиторію** (файли, структура; їх запускає й GitHub Actions)
   і **середовища** (ваша VM, кластер, AWS — лише локально, `make check`).

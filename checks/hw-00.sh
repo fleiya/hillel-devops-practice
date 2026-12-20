@@ -7,8 +7,8 @@ section "Git"
 check E "git встановлено" "встановіть git (див. конспект заняття 2)" 'command -v git'
 check E "задано user.name і user.email" 'git config --global user.name "Ім'"'"'я Прізвище"; git config --global user.email ...' \
   'git config user.name && git config user.email'
-check E "налаштовано upstream" "git remote add upstream https://github.com/nitrotol/hillel-devops-practice.git" \
-  'git remote get-url upstream | grep -q "nitrotol/hillel-devops-practice"'
+check E "налаштовано upstream" "git remote add upstream https://github.com/i-tymchenko/hillel-devops-practice.git" \
+  'git remote get-url upstream | grep -qE "(i-tymchenko|nitrotol)/hillel-devops-practice"'
 check R "робоча гілка hw-NN, а не main" "git switch -c hw-00" \
   'b=$(git branch --show-current); [[ $b =~ ^hw-[0-9]{2} ]] || [[ ${GITHUB_REF_NAME:-} =~ ^hw-[0-9]{2} ]]'
 

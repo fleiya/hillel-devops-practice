@@ -1,0 +1,24 @@
+#cloud-config
+# Стартова конфігурація VM devops для ДЗ 3 (Ubuntu Server 26.04 LTS).
+# Використання (Multipass):
+#   multipass launch 26.04 --name devops --cpus 2 --memory 4G --disk 20G \
+#     --cloud-init lessons/03-virtualization/cloud-init.yaml
+# Перевірити синтаксис (у будь-якій Ubuntu з cloud-init):
+#   cloud-init schema -c cloud-init.yaml
+#
+# ПЕРЕД ЗАПУСКОМ: замініть рядок у ssh_authorized_keys на свій ПУБЛІЧНИЙ ключ —
+# вміст файлу ~/.ssh/id_ed25519.pub на вашому ноутбуці (див. конспект, крок 3).
+# Приватний ключ (файл без .pub) нікуди не копіюйте.
+
+timezone: Europe/Kyiv
+
+package_update: true
+package_upgrade: true
+packages:
+  - git
+  - make
+  - curl
+
+# Ключ додається користувачу за замовчуванням (ubuntu).
+ssh_authorized_keys:
+  - ssh-ed25519 ЗАМІНІТЬ_НА_СВІЙ_ПУБЛІЧНИЙ_КЛЮЧ you@laptop

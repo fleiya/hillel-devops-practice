@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>shop — DevOps Practice</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      max-width: 720px;
+      margin: 2.5rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+    }
+    header { border-bottom: 1px solid #8884; padding-bottom: 0.75rem; margin-bottom: 1.5rem; }
+    .card {
+      border: 1px solid #8884;
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    pre {
+      background: #8882;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .ok { color: #16a34a; font-weight: 600; }
+    .warn { color: #dc2626; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>shop</h1>
+    <p>Наскрізний застосунок курсу «DevOps Engineer with AI» · Заняття 4 (Linux + systemd)</p>
+  </header>
+
+  <section class="card">
+    <h2>Статус сервісу <code>shop-status</code></h2>
+    <p id="summary">Завантаження <code>/status.json</code>…</p>
+    <pre id="raw">—</pre>
+  </section>
+
+  <section class="card">
+    <h2>Каталог (заглушка до заняття 8)</h2>
+    <ul>
+      <li>Кава в зернах 250 г</li>
+      <li>Термокружка DevOps</li>
+      <li>Стікерпак systemd</li>
+    </ul>
+  </section>
+
+  <script>
+    async function loadStatus() {
+      const summary = document.getElementById('summary');
+      const raw = document.getElementById('raw');
+      try {
+        const res = await fetch('/status.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const ageSec = Math.max(0, Math.floor(Date.now() / 1000) - (data.epoch || 0));
+        const stale = ageSec > 120;
+        summary.innerHTML = stale
+          ? `<span class="warn">ЗАСТАРІЛО (${ageSec} с тому)</span> · user: <code>${data.user}</code> · host: <code>${data.host}</code>`
+          : `<span class="ok">OK</span> · оновлено ${ageSec} с тому · user: <code>${data.user}</code> · host: <code>${data.host}</code>`;
+        raw.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        summary.innerHTML = `<span class="warn">Помилка читання /status.json:</span> ${err.message}`;
+        raw.textContent = '—';
+      }
+    }
+    loadStatus();
+    setInterval(loadStatus, 10000);
+  </script>
+</body>
+</html>

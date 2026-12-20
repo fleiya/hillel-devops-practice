@@ -35,7 +35,7 @@ jobs:
       - name: Перевірки з upstream (lessons/${{ steps.hw.outputs.nn }}-start)
         env:
           NN: ${{ steps.hw.outputs.nn }}
-          UPSTREAM: https://github.com/nitrotol/hillel-devops-practice.git
+          UPSTREAM: https://github.com/i-tymchenko/hillel-devops-practice.git
         run: |
           git fetch --no-tags --depth=1 "$UPSTREAM" "refs/tags/lessons/${NN}-start:refs/upstream-start" \
             || { echo "::error::У основному репозиторії ще немає тегу lessons/${NN}-start"; exit 1; }

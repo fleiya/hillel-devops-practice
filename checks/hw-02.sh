@@ -12,7 +12,7 @@ source "$(dirname "$0")/lib.sh"
 header "ДЗ 02 · Git: форк, гілка, PR, merge"
 
 TAG=lessons/02-start
-UPSTREAM_RE='github\.com[:/]nitrotol/hillel-devops-practice(\.git)?/?$'
+UPSTREAM_RE='github\.com[:/](i-tymchenko|nitrotol)/hillel-devops-practice(\.git)?/?$'
 
 # R-перевірка, якій потрібна повна історія: локально — як R, у CI — пропуск із поясненням.
 history_check() {
@@ -46,7 +46,7 @@ check E "гілка за замовчуванням для нових репоз
   '[[ $(git config init.defaultBranch) == main ]]'
 check E "origin — ваш форк, а не основний репозиторій" "клонуйте свій форк: git clone https://github.com/<ваш-логін>/hillel-devops-practice.git" \
   'u=$(git config --get remote.origin.url) && echo "$u" | grep -qE "github\.com[:/][^/]+/hillel-devops-practice" && ! echo "$u" | grep -qE "'"$UPSTREAM_RE"'"'
-check E "upstream — nitrotol/hillel-devops-practice" "git remote add upstream https://github.com/nitrotol/hillel-devops-practice.git" \
+check E "upstream — i-tymchenko/hillel-devops-practice" "git remote add upstream https://github.com/i-tymchenko/hillel-devops-practice.git" \
   'git config --get remote.upstream.url | grep -qE "'"$UPSTREAM_RE"'"'
 check E "є тег lessons/02-start" "git fetch upstream --tags" \
   'git rev-parse -q --verify "refs/tags/$TAG" >/dev/null'

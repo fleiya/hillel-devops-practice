@@ -1,0 +1,27 @@
+# Шаблон юніта systemd для ДЗ 4.
+# Замініть усі позначки на реальні значення (див. конспект заняття 4, крок 5)
+# і перевірте синтаксис:
+#   systemd-analyze verify lessons/04-linux-systemd/shop-status.service
+# До встановлення скрипта допустиме лише попередження «... is not executable».
+
+[Unit]
+Description=shop status writer
+After=local-fs.target
+
+[Service]
+Type=simple
+User=TODO
+Group=TODO
+Environment=SHOP_ROOT=/srv/shop/www
+ExecStart=TODO
+Restart=TODO
+RestartSec=2s
+MemoryMax=TODO
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=TODO
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -10,16 +10,16 @@ After=local-fs.target
 
 [Service]
 Type=simple
-User=TODO
-Group=TODO
+User=shop
+Group=shopdev
 Environment=SHOP_ROOT=/srv/shop/www
-ExecStart=TODO
-Restart=TODO
+ExecStart=/usr/local/bin/shop-status
+Restart=on-failure
 RestartSec=2s
-MemoryMax=TODO
+MemoryMax=64M
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=TODO
+ReadWritePaths=/srv/shop/www
 ProtectHome=yes
 PrivateTmp=yes
 

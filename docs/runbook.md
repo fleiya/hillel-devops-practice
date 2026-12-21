@@ -91,3 +91,40 @@
   shop може писати
   ```
   Сервіс піднявся сам: `Restart=on-failure` перезапускав його кожні 2 с (лічильник дійшов до 122), і перша спроба після повернення прав вдалася. Як не допустити: не міняти права «навмання» і ніколи не робити `chmod -R 777`; при «Permission denied» шукати, якого саме права бракує, через `namei -l` і `sudo -u shop test -w`.
+
+## Hardening shop-status
+
+### Таймер shop-check
+
+Раз на хвилину `shop-check.timer` запускає `shop-check.service` (`Type=oneshot`), який робить `curl -fsS http://localhost/status.json`. Якщо сайт не відповідає, `curl -f` завершується з помилкою і перевірка стає `failed` — це видно в `journalctl -u shop-check`. Юніти: `lessons/04-linux-systemd/shop-check.service` і `shop-check.timer` (копії в `/etc/systemd/system/`).
+
+```text
+$ systemctl list-timers 'shop-check*' --no-pager
+NEXT                        LEFT LAST PASSED UNIT             ACTIVATES
+Mon 2026-12-21 23:59:00 EET   3s -         - shop-check.timer shop-check.service
+$ journalctl -u shop-check -n 4 --no-pager
+Dec 22 00:00:00 devops systemd[1]: Starting shop-check.service - shop check: is status.json available...
+Dec 22 00:00:00 devops curl[19788]: {"service":"shop-status","status":"ok","user":"shop","host":"devops","pid":19144,"updated_at":"2026-12-21T21:59:57Z","epoch":1797890397}
+Dec 22 00:00:00 devops systemd[1]: shop-check.service: Deactivated successfully.
+Dec 22 00:00:00 devops systemd[1]: Finished shop-check.service - shop check: is status.json available.
+```
+
+### Оцінка systemd-analyze security: було / стало
+
+До юніта `shop-status.service` додано: `PrivateDevices`, `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs`, `ProtectControlGroups`, `ProtectClock`, `ProtectHostname`, `RestrictSUIDSGID`, `RestrictRealtime`, `RestrictNamespaces`, `LockPersonality` (усі `=yes`) і порожній `CapabilityBoundingSet=` — сервісу не потрібні пристрої, налаштування ядра, зміна часу чи імені машини й жодні привілеї root.
+
+| | Оцінка |
+|---|---|
+| Було | 8.3 EXPOSED |
+| Стало | 3.7 OK |
+
+```text
+$ systemd-analyze security shop-status --no-pager | tail -1
+→ Overall exposure level for shop-status.service: 3.7 OK 🙂
+$ journalctl -u shop-status -n 3 --no-pager
+Dec 22 00:04:28 devops systemd[1]: Started shop-status.service - shop status writer.
+Dec 22 00:04:28 devops shop-status[19961]: shop-status: старт (user=shop, pid=19961, root=/srv/shop/www, interval=30s)
+Dec 22 00:04:28 devops shop-status[19961]: shop-status: оновлено /srv/shop/www/status.json (2026-12-21T22:04:28Z, user=shop, pid=19961)
+```
+
+Після посилення сервіс працює як раніше. Кожну нову заборону додаю по одній і перевіряю `systemctl status` + `journalctl`: занадто сувора заборона може зламати сервіс.

@@ -1,0 +1,7 @@
+[Unit]
+Description=shop check: is status.json available
+After=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl -fsS http://localhost/status.json

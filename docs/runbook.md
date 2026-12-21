@@ -1,7 +1,5 @@
 # Runbook: сервіси shop на VM devops
 
-<!-- Скопіюйте цей файл у docs/runbook.md і заповніть усі розділи реальними даними з вашої VM. -->
-
 ## Сервіси
 
 | Сервіс | Юніт | Користувач / група | Де логи | Примітки |
@@ -11,39 +9,85 @@
 
 ## Алгоритм діагностики, коли сервіс не працює
 
-TODO: запишіть своїми словами 6 кроків діагностики сервісу systemd (з розділу 4 конспекту).
+1. `systemctl status <сервіс> --no-pager -l` — у якому стані сервіс (running, auto-restart, failed), з яким кодом завершився процес (`status=…`) і останні рядки журналу.
+2. `journalctl -u <сервіс> -b --no-pager` — повний журнал з поточного завантаження: що написала сама програма і що робив systemd (перезапуски, коди виходу).
+3. `systemctl cat <сервіс>` — який юніт діє насправді; для shop-status порівняти копію з репозиторієм: `diff lessons/04-linux-systemd/shop-status.service /etc/systemd/system/shop-status.service`.
+4. Запустити команду з `ExecStart` руками від імені сервісу: `sudo -u shop /usr/local/bin/shop-status` — помилку видно одразу (Ctrl+C — вийти).
+5. `namei -l <шлях>` і `ls -ld <шлях>` — права й власники по всьому ланцюжку каталогів; `sudo -u shop test -w <каталог>` — чи може сервіс туди писати.
+6. `systemd-analyze verify <файл юніта>` — чи немає помилок у самому юніті; після будь-якої правки юніта — `sudo systemctl daemon-reload`.
 
 ## Інциденти
 
 ### Інцидент 1: процес убито (SIGKILL)
 
-- **Симптом:** TODO
+- **Симптом:** користувач сайту майже нічого не помітив — `status.json` не оновлювався близько 2 секунд. У `systemctl status` сервіс знову `active (running)`, але запущений кілька секунд тому і з новим `Main PID` (2103 замість 1558).
 - **Діагностика (реальний вивід `systemctl status` / `journalctl`):**
   ```text
-  TODO
+  $ sudo systemctl kill -s KILL shop-status
+  $ journalctl -u shop-status --since "21:10:30" --until "21:10:40" --no-pager
+  Dec 21 21:10:34 devops systemd[1]: shop-status.service: Sent signal SIGKILL to main process 1558 (bash) on client request.
+  Dec 21 21:10:34 devops systemd[1]: shop-status.service: Killed unit cgroup '/system.slice/shop-status.service' with SIGKILL on client request.
+  Dec 21 21:10:34 devops systemd[1]: shop-status.service: Main process exited, code=killed, status=9/KILL
+  Dec 21 21:10:34 devops systemd[1]: shop-status.service: Failed with result 'signal'.
+  Dec 21 21:10:36 devops systemd[1]: shop-status.service: Scheduled restart job, restart counter is at 1.
+  Dec 21 21:10:36 devops systemd[1]: Started shop-status.service - shop status writer.
+  Dec 21 21:10:36 devops shop-status[2103]: shop-status: старт (user=shop, pid=2103, root=/srv/shop/www, interval=30s)
   ```
-- **Причина (хто підняв сервіс і чому):** TODO
-- **Виправлення:** TODO
+- **Причина (хто підняв сервіс і чому):** процес убило ядро сигналом 9 (SIGKILL) — його не можна перехопити, тому скрипт не встиг нічого написати. Сервіс підняв **systemd**: у юніті `Restart=on-failure`, а смерть від сигналу — аварійне завершення; через `RestartSec=2s` systemd запустив його знову («Scheduled restart job, restart counter is at 1»). systemd убив усю cgroup сервісу, тому разом зі скриптом зник і `sleep 30`.
+- **Виправлення:** ручне не знадобилось — сервіс піднявся сам. Перевірка: `systemctl status shop-status` (новий PID, active) і `journalctl -u shop-status -n 8` (знову «оновлено» раз на 30 с). Без `Restart=` сервіс лишився б `failed` до ручного `systemctl start`.
 
 ### Інцидент 2: опечатка в ExecStart (203/EXEC)
 
-- **Симптом:** TODO
+- **Симптом:** `status.json` перестав оновлюватись, сторінка показує старий статус. `systemctl status` — `activating (auto-restart) (Result: exit-code)`, лічильник перезапусків постійно росте.
 - **Діагностика (реальний вивід `systemctl status` / `journalctl` з `203/EXEC`):**
   ```text
-  TODO
+  $ systemctl status shop-status --no-pager -l
+       Active: activating (auto-restart) (Result: exit-code) since Mon 2026-12-21 21:16:14 EET; 2s ago
+      Process: 2441 ExecStart=/usr/local/bin/shop-statuss (code=exited, status=203/EXEC)
+     Main PID: 2441 (code=exited, status=203/EXEC)
+  $ journalctl -u shop-status -n 8 --no-pager
+  Dec 21 21:16:46 devops systemd[1]: shop-status.service: Scheduled restart job, restart counter is at 22.
+  Dec 21 21:16:46 devops (shop-statuss)[2502]: shop-status.service: Unable to locate executable '/usr/local/bin/shop-statuss': No such file or directory
+  Dec 21 21:16:46 devops (shop-statuss)[2502]: shop-status.service: Failed at step EXEC spawning /usr/local/bin/shop-statuss: No such file or directory
+  Dec 21 21:16:46 devops systemd[1]: shop-status.service: Main process exited, code=exited, status=203/EXEC
+  Dec 21 21:16:46 devops systemd[1]: shop-status.service: Failed with result 'exit-code'.
   ```
-- **Причина:** TODO
-- **Виправлення:** TODO
+- **Причина:** у копії юніта `/etc/systemd/system/shop-status.service` в `ExecStart` опечатка — `/usr/local/bin/shop-statuss` (зайва `s`). Такого файлу немає, тому systemd не може запустити програму: код `203/EXEC`, до самого скрипта справа не доходить. `Restart=on-failure` тут не допомагає — кожна спроба натрапляє на той самий неправильний шлях.
+- **Виправлення:** повернути юніт із репозиторію — він джерело правди, а не правити копію руками:
+  ```text
+  $ sudo cp lessons/04-linux-systemd/shop-status.service /etc/systemd/system/
+  $ sudo systemctl daemon-reload && sudo systemctl restart shop-status
+  $ diff lessons/04-linux-systemd/shop-status.service /etc/systemd/system/shop-status.service && echo "копия = репозиторий"
+  копия = репозиторий
+  ```
+  Після цього `active (running)`, у журналі знову «оновлено». Як не допустити: правити юніт лише в репозиторії, перевіряти `systemd-analyze verify`, копіювати в `/etc/systemd/system/` і робити `daemon-reload`.
 
 ### Інцидент 3: втрата права запису в /srv/shop/www
 
-- **Симптом (що бачить користувач сайту і `systemctl status`):** TODO
+- **Симптом (що бачить користувач сайту і `systemctl status`):** сторінка відкривається, але статус не оновлюється — у `status.json` застиг старий `updated_at`. `systemctl status` — `activating (auto-restart)`, процес завершується з `status=1/FAILURE`.
 - **Діагностика (реальний вивід `journalctl`, `namei -l`, `sudo -u shop test -w`):**
   ```text
-  TODO
+  $ sudo chmod 555 /srv/shop/www
+  $ journalctl -u shop-status --since "23:40" --no-pager | grep -E "права запису|status=1" | head -4
+  Dec 21 23:41:51 devops shop-status[17937]: shop-status: немає права запису в /srv/shop/www для користувача shop
+  Dec 21 23:41:51 devops systemd[1]: shop-status.service: Main process exited, code=exited, status=1/FAILURE
+  Dec 21 23:41:53 devops shop-status[18254]: shop-status: немає права запису в /srv/shop/www для користувача shop
+  Dec 21 23:41:53 devops systemd[1]: shop-status.service: Main process exited, code=exited, status=1/FAILURE
+  $ namei -l /srv/shop/www
+  f: /srv/shop/www
+  drwxr-xr-x root root    /
+  drwxr-xr-x root root    srv
+  drwxr-xr-x root root    shop
+  dr-xr-sr-x shop shopdev www
   ```
-- **Причина:** TODO
-- **Виправлення та як не допустити знову:** TODO
-
-<!-- Завдання з зірочкою (опційно): додайте нижче розділ ## Hardening shop-status
-     із порівнянням systemd-analyze security shop-status до і після додаткових обмежень. -->
+  `sudo -u shop test -w /srv/shop/www` під час інциденту не проходить — від імені сервісу запис у каталог заборонено.
+- **Причина:** `chmod 555` забрав право запису (`w`) у власника `shop` і в групи `shopdev` на каталозі `www` (було `drwxrwsr-x`, стало `dr-xr-sr-x`). setgid лишився — `chmod` з трьома цифрами зберігає його на каталогах. Скрипт перед кожним записом перевіряє право запису, пише в журнал «немає права запису» і виходить з кодом 1.
+- **Виправлення та як не допустити знову:**
+  ```text
+  $ sudo chmod 2775 /srv/shop/www
+  $ stat -c '%U:%G %a' /srv/shop/www
+  shop:shopdev 2775
+  $ sudo -u shop test -w /srv/shop/www && echo "shop може писати"
+  shop може писати
+  ```
+  Сервіс піднявся сам: `Restart=on-failure` перезапускав його кожні 2 с (лічильник дійшов до 122), і перша спроба після повернення прав вдалася. Як не допустити: не міняти права «навмання» і ніколи не робити `chmod -R 777`; при «Permission denied» шукати, якого саме права бракує, через `namei -l` і `sudo -u shop test -w`.

@@ -23,6 +23,10 @@
 
 ## Відомі пастки
 
+- systemd: після будь-якої правки юніта — `sudo systemctl daemon-reload`, інакше systemd працює зі старою версією з пам'яті.
+- shop-status: працює від `shop` (група `shopdev`), пише лише в `/srv/shop/www` (`ProtectSystem=strict` + `ReadWritePaths`); логи — `journalctl -u shop-status`.
+- Джерело правди юніта — `lessons/04-linux-systemd/shop-status.service` у репозиторії; у `/etc/systemd/system/` лише копія: зламалась — копіюємо з репозиторію, а не правимо руками.
+
 <!-- заповнюється по ходу курсу -->
 
 ## Git
